@@ -28,6 +28,8 @@ type ServerConfig struct {
 	Password    string
 	ClientID    string
 	CleanStart  bool
+	// ResumeSubs 在 CleanStart=false（持久会话）时，断线重连后自动恢复服务端保存的订阅
+	ResumeSubs  bool
 	KeepAlive   int
 	Timeout     int
 	WillTopic   string

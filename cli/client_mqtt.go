@@ -34,18 +34,30 @@ func (c *CLI) setupMqttCommands() *cobra.Command {
 
   // 为父命令添加持久化标志
   var config mqtt2.ServerConfig
+  var persistent bool
   mqttCmd.PersistentFlags().StringVar(&config.Server, "server", "127.0.0.1", "MQTT server address")
   mqttCmd.PersistentFlags().IntVar(&config.Port, "port", 1883, "MQTT server port")
   mqttCmd.PersistentFlags().StringVar(&config.User, "user", "", "Username for authentication")
   mqttCmd.PersistentFlags().StringVar(&config.Password, "password", "", "Password for authentication")
   mqttCmd.PersistentFlags().StringVar(&config.ClientID, "client-id", "", "Client ID")
   mqttCmd.PersistentFlags().BoolVar(&config.CleanStart, "clean-start", true, "Clean start flag")
+  mqttCmd.PersistentFlags().BoolVar(&persistent, "persistent", false, "Enable persistent session (CleanSession=false and resume subscriptions on reconnect; requires a fixed --client-id)")
   mqttCmd.PersistentFlags().IntVar(&config.KeepAlive, "keep-alive", 60, "Keep alive interval in seconds")
   mqttCmd.PersistentFlags().IntVar(&config.Timeout, "timeout", 30, "Connection timeout in seconds")
 
   // 存储配置到上下文
-  mqttCmd.PersistentPreRun = func(cmd *cobra.Command, args []string) {
+  mqttCmd.PersistentPreRunE = func(cmd *cobra.Command, args []string) error {
+    if persistent {
+      // 持久会话：CleanSession=false，重连后恢复服务端保存的订阅
+      config.CleanStart = false
+      config.ResumeSubs = true
+      // 会话持久化依赖固定的 ClientID，否则服务端无法关联历史会话
+      if config.ClientID == "" {
+        return fmt.Errorf("--persistent requires a fixed --client-id so the broker can restore the session")
+      }
+    }
     cmd.SetContext(context.WithValue(cmd.Context(), "mqttConfig", &config))
+    return nil
   }
 
   // 将子命令添加到父命令

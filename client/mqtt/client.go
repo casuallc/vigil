@@ -23,6 +23,7 @@ import (
 	"os"
 	"os/signal"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -38,6 +39,9 @@ type Client struct {
 	cancel        context.CancelFunc
 	producedCount int64 // AI Modified: 记录生产的消息总数
 	consumedCount int64 // AI Modified: 记录消费的消息总数
+	// lostCount 记录连接丢失次数。MQTT 3.1.1 下 ACL 拒绝发布时，
+	// 服务端通常直接断开连接，用它在发布前后对比可检测「假成功」
+	lostCount atomic.Int64
 }
 
 // NewClient 创建新的MQTT客户端
@@ -77,6 +81,11 @@ func (c *Client) Connect() error {
 	// 设置CleanStart
 	opts.SetCleanSession(c.Config.CleanStart)
 
+	// 持久会话（CleanStart=false）下，重连后恢复服务端保存的订阅
+	if !c.Config.CleanStart && c.Config.ResumeSubs {
+		opts.SetResumeSubs(true)
+	}
+
 	// 设置KeepAlive
 	if c.Config.KeepAlive > 0 {
 		opts.SetKeepAlive(time.Duration(c.Config.KeepAlive) * time.Second)
@@ -103,6 +112,7 @@ func (c *Client) Connect() error {
 
 	// 设置连接丢失回调
 	opts.SetConnectionLostHandler(func(client mqtt.Client, err error) {
+		c.lostCount.Add(1)
 		log.Printf("Connection to MQTT server lost: %v", err)
 	})
 
@@ -148,10 +158,27 @@ func (c *Client) PublishMessage(config *PublishConfig) error {
 		config.QoS = 0
 	}
 
+	// 记录发布前的连接丢失次数：MQTT 3.1.1 下服务端因 ACL 拒绝发布时
+	// 通常直接断开连接（尤其 QoS 0 没有任何回执），用于检测「假成功」
+	lostBefore := c.lostCount.Load()
+
 	ticker := time.NewTicker(time.Duration(config.Interval) * time.Millisecond)
 	defer ticker.Stop()
 
 	var wg sync.WaitGroup
+	var errMu sync.Mutex
+	var failCount int64
+	var successCount int64
+	var firstErr error
+
+	recordErr := func(err error) {
+		errMu.Lock()
+		failCount++
+		if firstErr == nil {
+			firstErr = err
+		}
+		errMu.Unlock()
+	}
 
 	for i := 0; i < config.Repeat; i++ {
 		if i > 0 {
@@ -170,15 +197,41 @@ func (c *Client) PublishMessage(config *PublishConfig) error {
 			token.Wait()
 
 			if token.Error() != nil {
+				recordErr(token.Error())
 				log.Printf("Failed to publish message %d: %v", idx, token.Error())
-			} else if config.PrintLog {
-				log.Printf("Message %d published successfully to topic '%s'", idx, config.Topic)
+			} else if !c.client.IsConnected() {
+				// 发布期间连接被断开（常见于服务端 ACL 拒绝后主动断开）
+				recordErr(fmt.Errorf("connection lost while publishing (the broker may have rejected the message, e.g. ACL denied)"))
+				log.Printf("Failed to publish message %d: connection lost during publish (possibly rejected by broker)", idx)
+			} else {
+				atomic.AddInt64(&successCount, 1)
+				if config.PrintLog {
+					log.Printf("Message %d published successfully to topic '%s'", idx, config.Topic)
+				}
 			}
 		}(i)
 	}
 
 	wg.Wait()
-	c.producedCount += int64(config.Repeat)
+
+	// QoS 0 发布在写 socket 成功后就返回，服务端随后断开连接的检测存在竞态，
+	// 给一个短暂的宽限期再对比连接丢失次数
+	if config.QoS == 0 && c.lostCount.Load() == lostBefore {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if lostNow := c.lostCount.Load(); lostNow > lostBefore && failCount == 0 {
+		recordErr(fmt.Errorf("connection lost during publishing (the broker may have rejected the messages, e.g. ACL denied)"))
+	}
+
+	c.producedCount += successCount
+
+	errMu.Lock()
+	defer errMu.Unlock()
+	if failCount > 0 {
+		return fmt.Errorf("failed to publish %d of %d message(s) to topic '%s': %w",
+			failCount, config.Repeat, config.Topic, firstErr)
+	}
+
 	log.Printf("Total messages published: %d", config.Repeat)
 	return nil
 }
@@ -233,6 +286,19 @@ func (c *Client) SubscribeMessage(config *SubscribeConfig) error {
 
 	if token.Error() != nil {
 		return fmt.Errorf("failed to subscribe to topic '%s': %w", config.Topic, token.Error())
+	}
+
+	// 检查 SUBACK 返回码：0x80 表示订阅被服务端拒绝（通常是无权限或非法主题过滤器），
+	// token.Error() 只反映传输层错误，不会携带该信息，必须显式检查
+	if subToken, ok := token.(mqtt.SubscribeToken); ok {
+		for topic, code := range subToken.Result() {
+			if code == 0x80 {
+				return fmt.Errorf("subscribe to topic '%s' was refused by the broker (return code 0x80, usually means not authorized or invalid topic filter)", topic)
+			}
+			if code > 2 {
+				return fmt.Errorf("subscribe to topic '%s' failed with broker return code 0x%02x", topic, code)
+			}
+		}
 	}
 
 	log.Printf("Subscribed to topic '%s' with QoS %d", config.Topic, config.QoS)
