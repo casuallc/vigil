@@ -290,7 +290,7 @@ func (c *Client) SubscribeMessage(config *SubscribeConfig) error {
 
 	// 检查 SUBACK 返回码：0x80 表示订阅被服务端拒绝（通常是无权限或非法主题过滤器），
 	// token.Error() 只反映传输层错误，不会携带该信息，必须显式检查
-	if subToken, ok := token.(mqtt.SubscribeToken); ok {
+	if subToken, ok := token.(*mqtt.SubscribeToken); ok {
 		for topic, code := range subToken.Result() {
 			if code == 0x80 {
 				return fmt.Errorf("subscribe to topic '%s' was refused by the broker (return code 0x80, usually means not authorized or invalid topic filter)", topic)
