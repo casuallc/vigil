@@ -19,6 +19,7 @@ package docker
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/docker/docker/api/types"
@@ -507,5 +508,117 @@ func TestComposeManager_DeployProjectFromDir_EnvFile(t *testing.T) {
 	}
 	if len(fc.imagesPulled) != 1 || fc.imagesPulled[0] != "fromenv:v1" {
 		t.Fatalf("unexpected pulled images: %v", fc.imagesPulled)
+	}
+}
+
+func TestComposeManager_StartProject(t *testing.T) {
+	fc := &FakeClient{
+		containers: []types.Container{
+			{ID: "c1", Names: []string{"/demo_web_1"}, Image: "nginx:alpine", State: "exited", Labels: map[string]string{ComposeProjectLabel: "demo", ComposeServiceLabel: "web"}},
+			{ID: "c2", Names: []string{"/demo_db_1"}, Image: "postgres:15", State: "running", Labels: map[string]string{ComposeProjectLabel: "demo", ComposeServiceLabel: "db"}},
+		},
+	}
+	mgr := NewManagerWithClient(fc)
+	cm := NewComposeManager(mgr)
+
+	status, err := cm.StartProject(context.Background(), "demo")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if fc.timesStarted != 1 {
+		t.Fatalf("expected only the stopped container to be started, got %d starts", fc.timesStarted)
+	}
+	if status.Name != "demo" {
+		t.Fatalf("unexpected project name: %s", status.Name)
+	}
+	if len(status.Services) != 2 {
+		t.Fatalf("expected 2 services, got %d", len(status.Services))
+	}
+}
+
+func TestComposeManager_StartProject_NotFound(t *testing.T) {
+	fc := &FakeClient{}
+	mgr := NewManagerWithClient(fc)
+	cm := NewComposeManager(mgr)
+
+	_, err := cm.StartProject(context.Background(), "demo")
+	if err == nil {
+		t.Fatalf("expected error for project without containers")
+	}
+	if !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("expected not found error, got: %v", err)
+	}
+}
+
+func TestComposeManager_StopProject(t *testing.T) {
+	fc := &FakeClient{
+		containers: []types.Container{
+			{ID: "c1", Names: []string{"/demo_web_1"}, Image: "nginx:alpine", State: "running", Labels: map[string]string{ComposeProjectLabel: "demo", ComposeServiceLabel: "web"}},
+			{ID: "c2", Names: []string{"/demo_init_1"}, Image: "app:latest", State: "exited", Labels: map[string]string{ComposeProjectLabel: "demo", ComposeServiceLabel: "init"}},
+		},
+	}
+	mgr := NewManagerWithClient(fc)
+	cm := NewComposeManager(mgr)
+
+	timeout := 5
+	status, err := cm.StopProject(context.Background(), "demo", &timeout)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if fc.timesStopped != 1 {
+		t.Fatalf("expected only the running container to be stopped, got %d stops", fc.timesStopped)
+	}
+	if status.Name != "demo" {
+		t.Fatalf("unexpected project name: %s", status.Name)
+	}
+}
+
+func TestComposeManager_StopProject_NotFound(t *testing.T) {
+	fc := &FakeClient{}
+	mgr := NewManagerWithClient(fc)
+	cm := NewComposeManager(mgr)
+
+	_, err := cm.StopProject(context.Background(), "demo", nil)
+	if err == nil {
+		t.Fatalf("expected error for project without containers")
+	}
+	if !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("expected not found error, got: %v", err)
+	}
+}
+
+func TestComposeManager_RestartProject(t *testing.T) {
+	fc := &FakeClient{
+		containers: []types.Container{
+			{ID: "c1", Names: []string{"/demo_web_1"}, Image: "nginx:alpine", State: "running", Labels: map[string]string{ComposeProjectLabel: "demo", ComposeServiceLabel: "web"}},
+			{ID: "c2", Names: []string{"/demo_db_1"}, Image: "postgres:15", State: "exited", Labels: map[string]string{ComposeProjectLabel: "demo", ComposeServiceLabel: "db"}},
+		},
+	}
+	mgr := NewManagerWithClient(fc)
+	cm := NewComposeManager(mgr)
+
+	status, err := cm.RestartProject(context.Background(), "demo", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if fc.timesRestarted != 1 {
+		t.Fatalf("expected only the running container to be restarted, got %d restarts", fc.timesRestarted)
+	}
+	if status.Name != "demo" {
+		t.Fatalf("unexpected project name: %s", status.Name)
+	}
+}
+
+func TestComposeManager_RestartProject_NotFound(t *testing.T) {
+	fc := &FakeClient{}
+	mgr := NewManagerWithClient(fc)
+	cm := NewComposeManager(mgr)
+
+	_, err := cm.RestartProject(context.Background(), "demo", nil)
+	if err == nil {
+		t.Fatalf("expected error for project without containers")
+	}
+	if !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("expected not found error, got: %v", err)
 	}
 }

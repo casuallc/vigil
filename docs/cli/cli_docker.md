@@ -858,7 +858,7 @@ bbx-cli docker container logs-ws [id] [flags]
 
 ### docker compose
 
-Docker Compose 命令组，支持部署、查看状态和移除 Compose 项目。
+Docker Compose 命令组，支持部署、查看状态、启动/停止/重启和移除 Compose 项目。
 
 **语法：**
 
@@ -873,6 +873,9 @@ bbx-cli docker compose [command]
 | `up` | 部署 Compose 项目 |
 | `up-dir` | 从服务器本地目录部署 Compose 项目 |
 | `status` | 查看 Compose 项目状态 |
+| `start` | 启动项目中已停止的容器 |
+| `stop` | 停止项目中运行中的容器 |
+| `restart` | 重启项目中运行中的容器 |
 | `down` | 移除 Compose 项目 |
 
 #### docker compose up
@@ -986,6 +989,82 @@ Project: myapp (status: running)
     abc123def456   nginx:latest         running      Up 2 hours           2 hours ago
   Service: init (image: app:latest, replicas: 1, restart: no)
     def789abc012   app:latest           exited       Exited (0) 5 minutes ago  5 minutes ago
+```
+
+#### docker compose start
+
+启动指定 Compose 项目中所有已停止的容器（运行中的容器跳过）。
+
+**语法：**
+
+```
+bbx-cli docker compose start [project]
+```
+
+**参数：**
+
+| 参数 | 描述 |
+|------|------|
+| `project` | 项目名称（必填） |
+
+**示例：**
+
+```bash
+./bbx-cli docker compose start myapp
+```
+
+#### docker compose stop
+
+停止指定 Compose 项目中所有运行中的容器。
+
+**语法：**
+
+```
+bbx-cli docker compose stop [project] [flags]
+```
+
+**参数：**
+
+| 参数 | 缩写 | 描述 | 必填 | 默认值 |
+|------|------|------|------|--------|
+| `project` | - | 项目名称（必填） | 是 | - |
+| `--timeout` | `-t` | 每个容器停止前等待的秒数，超时后强制 kill | 否 | 0（由 Docker daemon 决定） |
+
+**示例：**
+
+```bash
+# 停止项目
+./bbx-cli docker compose stop myapp
+
+# 指定停止超时时间
+./bbx-cli docker compose stop myapp -t 10
+```
+
+#### docker compose restart
+
+重启指定 Compose 项目中所有运行中的容器（与 `docker compose restart` 一致，已停止的容器不会被启动）。
+
+**语法：**
+
+```
+bbx-cli docker compose restart [project] [flags]
+```
+
+**参数：**
+
+| 参数 | 缩写 | 描述 | 必填 | 默认值 |
+|------|------|------|------|--------|
+| `project` | - | 项目名称（必填） | 是 | - |
+| `--timeout` | `-t` | 每个容器停止前等待的秒数，超时后强制 kill | 否 | 0（由 Docker daemon 决定） |
+
+**示例：**
+
+```bash
+# 重启项目
+./bbx-cli docker compose restart myapp
+
+# 指定停止超时时间
+./bbx-cli docker compose restart myapp -t 10
 ```
 
 #### docker compose down

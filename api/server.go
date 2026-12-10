@@ -630,6 +630,26 @@ func (s *Server) LoggingMiddleware(next http.Handler) http.Handler {
 						action = audit.ActionDockerImageRemove
 					}
 				}
+			case strings.HasPrefix(path, "/api/docker/composes/"):
+				rest := strings.TrimPrefix(path, "/api/docker/composes/")
+				resource = rest
+				switch {
+				case strings.HasSuffix(rest, "/up"):
+					action = audit.ActionDockerComposeUp
+					resource = strings.TrimSuffix(rest, "/up")
+				case strings.HasSuffix(rest, "/down"):
+					action = audit.ActionDockerComposeDown
+					resource = strings.TrimSuffix(rest, "/down")
+				case strings.HasSuffix(rest, "/start"):
+					action = audit.ActionDockerComposeStart
+					resource = strings.TrimSuffix(rest, "/start")
+				case strings.HasSuffix(rest, "/stop"):
+					action = audit.ActionDockerComposeStop
+					resource = strings.TrimSuffix(rest, "/stop")
+				case strings.HasSuffix(rest, "/restart"):
+					action = audit.ActionDockerComposeRestart
+					resource = strings.TrimSuffix(rest, "/restart")
+				}
 			case strings.HasPrefix(path, "/api/docker/compose"):
 				resource = strings.TrimPrefix(path, "/api/docker/compose/")
 				if resource == path {

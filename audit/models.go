@@ -78,9 +78,14 @@ const (
 	ActionDockerContainerStats   ActionType = "docker_container_stats"
 	ActionDockerContainerPing    ActionType = "docker_container_ping"
 
-	ActionDockerComposeDeploy ActionType = "docker_compose_deploy"
-	ActionDockerComposeGet    ActionType = "docker_compose_get"
-	ActionDockerComposeRemove ActionType = "docker_compose_remove"
+	ActionDockerComposeDeploy  ActionType = "docker_compose_deploy"
+	ActionDockerComposeGet     ActionType = "docker_compose_get"
+	ActionDockerComposeRemove  ActionType = "docker_compose_remove"
+	ActionDockerComposeStart   ActionType = "docker_compose_start"
+	ActionDockerComposeStop    ActionType = "docker_compose_stop"
+	ActionDockerComposeRestart ActionType = "docker_compose_restart"
+	ActionDockerComposeUp      ActionType = "docker_compose_up"
+	ActionDockerComposeDown    ActionType = "docker_compose_down"
 
 	ActionDockerImageLoad       ActionType = "docker_image_load"
 	ActionDockerImageLoadList   ActionType = "docker_image_load_list"

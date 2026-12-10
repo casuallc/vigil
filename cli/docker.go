@@ -945,6 +945,9 @@ func (c *CLI) setupDockerComposeCommands() *cobra.Command {
 	composeCmd.AddCommand(c.setupDockerComposeUpCommand())
 	composeCmd.AddCommand(c.setupDockerComposeUpDirCommand())
 	composeCmd.AddCommand(c.setupDockerComposeStatusCommand())
+	composeCmd.AddCommand(c.setupDockerComposeStartCommand())
+	composeCmd.AddCommand(c.setupDockerComposeStopCommand())
+	composeCmd.AddCommand(c.setupDockerComposeRestartCommand())
 	composeCmd.AddCommand(c.setupDockerComposeDownCommand())
 
 	return composeCmd
@@ -1007,6 +1010,57 @@ func (c *CLI) setupDockerComposeStatusCommand() *cobra.Command {
 			return c.handleDockerComposeStatus(args[0])
 		},
 	}
+}
+
+// setupDockerComposeStartCommand 设置 docker compose start 命令
+func (c *CLI) setupDockerComposeStartCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "start [project]",
+		Short: "Start all containers of a compose project",
+		Long:  "Start all stopped containers of a Docker Compose project.",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return c.handleDockerComposeStart(args[0])
+		},
+	}
+}
+
+// setupDockerComposeStopCommand 设置 docker compose stop 命令
+func (c *CLI) setupDockerComposeStopCommand() *cobra.Command {
+	var timeout int
+
+	cmd := &cobra.Command{
+		Use:   "stop [project]",
+		Short: "Stop all running containers of a compose project",
+		Long:  "Stop all running containers of a Docker Compose project.",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return c.handleDockerComposeStop(args[0], timeout)
+		},
+	}
+
+	cmd.Flags().IntVarP(&timeout, "timeout", "t", 0, "Seconds to wait for each container to stop before killing it")
+
+	return cmd
+}
+
+// setupDockerComposeRestartCommand 设置 docker compose restart 命令
+func (c *CLI) setupDockerComposeRestartCommand() *cobra.Command {
+	var timeout int
+
+	cmd := &cobra.Command{
+		Use:   "restart [project]",
+		Short: "Restart all running containers of a compose project",
+		Long:  "Restart all running containers of a Docker Compose project.",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return c.handleDockerComposeRestart(args[0], timeout)
+		},
+	}
+
+	cmd.Flags().IntVarP(&timeout, "timeout", "t", 0, "Seconds to wait for each container to stop before killing it")
+
+	return cmd
 }
 
 // setupDockerComposeDownCommand 设置 docker compose down 命令
@@ -1416,6 +1470,47 @@ func (c *CLI) handleDockerComposeStatus(project string) error {
 		return fmt.Errorf("failed to get compose project status: %v", err)
 	}
 
+	printComposeProjectStatus(status)
+	return nil
+}
+
+// handleDockerComposeStart 处理 docker compose start 命令
+func (c *CLI) handleDockerComposeStart(project string) error {
+	status, err := c.client.DockerComposeStart(project)
+	if err != nil {
+		return fmt.Errorf("failed to start compose project: %v", err)
+	}
+	fmt.Printf("Project %s started\n", project)
+	printComposeProjectStatus(status)
+	return nil
+}
+
+// handleDockerComposeStop 处理 docker compose stop 命令
+func (c *CLI) handleDockerComposeStop(project string, timeout int) error {
+	var t *int
+	if timeout > 0 {
+		t = &timeout
+	}
+	status, err := c.client.DockerComposeStop(project, t)
+	if err != nil {
+		return fmt.Errorf("failed to stop compose project: %v", err)
+	}
+	fmt.Printf("Project %s stopped\n", project)
+	printComposeProjectStatus(status)
+	return nil
+}
+
+// handleDockerComposeRestart 处理 docker compose restart 命令
+func (c *CLI) handleDockerComposeRestart(project string, timeout int) error {
+	var t *int
+	if timeout > 0 {
+		t = &timeout
+	}
+	status, err := c.client.DockerComposeRestart(project, t)
+	if err != nil {
+		return fmt.Errorf("failed to restart compose project: %v", err)
+	}
+	fmt.Printf("Project %s restarted\n", project)
 	printComposeProjectStatus(status)
 	return nil
 }

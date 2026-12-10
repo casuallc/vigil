@@ -529,3 +529,127 @@ func TestHandleDockerComposeDeployFromDir_InvalidYAML(t *testing.T) {
 		t.Fatalf("expected 500, got %d", rr.Code)
 	}
 }
+
+func TestHandleDockerComposeStart(t *testing.T) {
+	fc := &composeFakeClient{
+		containers: []types.Container{
+			{ID: "c1", Names: []string{"/demo_web_1"}, Image: "nginx:alpine", State: "exited", Labels: map[string]string{docker.ComposeProjectLabel: "demo", docker.ComposeServiceLabel: "web"}},
+		},
+	}
+	server := newComposeTestServer(t, fc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/demo/start", nil)
+	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
+	rr := httptest.NewRecorder()
+
+	server.handleDockerComposeStart(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if fc.timesStarted != 1 {
+		t.Fatalf("expected start once, got %d", fc.timesStarted)
+	}
+	var status docker.ComposeProjectStatus
+	if err := json.Unmarshal(rr.Body.Bytes(), &status); err != nil {
+		t.Fatalf("failed to decode response: %v", err)
+	}
+	if status.Name != "demo" {
+		t.Fatalf("unexpected project name: %s", status.Name)
+	}
+}
+
+func TestHandleDockerComposeStart_NotFound(t *testing.T) {
+	fc := &composeFakeClient{}
+	server := newComposeTestServer(t, fc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/demo/start", nil)
+	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
+	rr := httptest.NewRecorder()
+
+	server.handleDockerComposeStart(rr, req)
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d", rr.Code)
+	}
+}
+
+func TestHandleDockerComposeStop(t *testing.T) {
+	fc := &composeFakeClient{
+		containers: []types.Container{
+			{ID: "c1", Names: []string{"/demo_web_1"}, Image: "nginx:alpine", State: "running", Labels: map[string]string{docker.ComposeProjectLabel: "demo", docker.ComposeServiceLabel: "web"}},
+		},
+	}
+	server := newComposeTestServer(t, fc)
+
+	body, _ := json.Marshal(map[string]int{"timeout": 5})
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/demo/stop", bytes.NewReader(body))
+	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
+	rr := httptest.NewRecorder()
+
+	server.handleDockerComposeStop(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if fc.timesStopped != 1 {
+		t.Fatalf("expected stop once, got %d", fc.timesStopped)
+	}
+}
+
+func TestHandleDockerComposeRestart(t *testing.T) {
+	fc := &composeFakeClient{
+		containers: []types.Container{
+			{ID: "c1", Names: []string{"/demo_web_1"}, Image: "nginx:alpine", State: "running", Labels: map[string]string{docker.ComposeProjectLabel: "demo", docker.ComposeServiceLabel: "web"}},
+		},
+	}
+	server := newComposeTestServer(t, fc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/demo/restart", nil)
+	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
+	rr := httptest.NewRecorder()
+
+	server.handleDockerComposeRestart(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleDockerComposeUp(t *testing.T) {
+	fc := &composeFakeClient{
+		containers: []types.Container{
+			{ID: "c1", Names: []string{"/demo_web_1"}, Image: "nginx:alpine", State: "exited", Labels: map[string]string{docker.ComposeProjectLabel: "demo", docker.ComposeServiceLabel: "web"}},
+		},
+	}
+	server := newComposeTestServer(t, fc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/demo/up", nil)
+	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
+	rr := httptest.NewRecorder()
+
+	server.handleDockerComposeUp(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", rr.Code, rr.Body.String())
+	}
+	if fc.timesStarted != 1 {
+		t.Fatalf("expected start once, got %d", fc.timesStarted)
+	}
+}
+
+func TestHandleDockerComposeDown(t *testing.T) {
+	fc := &composeFakeClient{
+		containers: []types.Container{
+			{ID: "c1", Labels: map[string]string{docker.ComposeProjectLabel: "demo", docker.ComposeServiceLabel: "web"}},
+		},
+	}
+	server := newComposeTestServer(t, fc)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/demo/down?force=true", nil)
+	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
+	rr := httptest.NewRecorder()
+
+	server.handleDockerComposeDown(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rr.Code)
+	}
+	if fc.timesRemoved != 1 {
+		t.Fatalf("expected remove once, got %d", fc.timesRemoved)
+	}
+}

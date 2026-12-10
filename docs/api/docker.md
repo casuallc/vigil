@@ -22,6 +22,11 @@ Authorization: Basic base64(username:password)
 | /api/docker/compose/dir | POST | 从服务器本地目录部署 compose 项目 |
 | /api/docker/compose/{project} | GET | 查看 compose 项目状态 |
 | /api/docker/compose/{project} | DELETE | 删除 compose 项目 |
+| /api/docker/composes/{project}/up | POST | 启动 compose 项目的所有容器 |
+| /api/docker/composes/{project}/down | POST | 停止并移除 compose 项目的容器、网络和卷 |
+| /api/docker/composes/{project}/start | POST | 启动 compose 项目中已停止的容器 |
+| /api/docker/composes/{project}/stop | POST | 停止 compose 项目中运行中的容器 |
+| /api/docker/composes/{project}/restart | POST | 重启 compose 项目中运行中的容器 |
 | /api/docker/compose-version | GET | 获取 docker-compose 版本信息 |
 | /api/docker/ping | GET | 探测 Docker Daemon 连通性 |
 | /api/docker/version | GET | 获取 Docker Daemon 版本信息 |
@@ -1202,6 +1207,163 @@ curl -u <username>:<password> \
 curl -u <username>:<password> -X DELETE \
   "http://localhost:57575/api/docker/compose/demo?force=true"
 ```
+
+---
+
+## POST /api/docker/composes/{project}/up
+
+**功能描述**：启动指定 compose 项目的所有容器（已运行的容器跳过）。
+
+> 注意：服务端不保存原始 `docker-compose.yml`，因此该接口只能启动已存在的项目容器，不会按 YAML 重建服务。需要创建或重建项目时请使用 `POST /api/docker/compose` 或 `POST /api/docker/compose/dir`。
+
+**路径参数**：
+
+| 参数 | 类型 | 描述 |
+|------|------|------|
+| project | string | 项目名称 |
+
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+
+**cURL 示例**：
+
+```bash
+curl -u <username>:<password> -X POST \
+  http://localhost:57575/api/docker/composes/demo/up
+```
+
+**错误码**：
+
+- `404 Not Found`：项目不存在（没有任何属于该项目的容器）
+- `503 Service Unavailable`：Docker compose manager 未初始化
+
+---
+
+## POST /api/docker/composes/{project}/down
+
+**功能描述**：停止并删除项目下的所有容器、项目创建的网络和卷。与 `DELETE /api/docker/compose/{project}` 等价。
+
+**路径参数**：
+
+| 参数 | 类型 | 描述 |
+|------|------|------|
+| project | string | 项目名称 |
+
+**查询参数**：
+
+| 参数 | 类型 | 必填 | 描述 |
+|------|------|------|------|
+| force | boolean | 否 | 是否强制删除运行中容器，默认 `false` |
+
+**响应格式**：
+
+```json
+{
+  "status": "removed"
+}
+```
+
+**cURL 示例**：
+
+```bash
+curl -u <username>:<password> -X POST \
+  "http://localhost:57575/api/docker/composes/demo/down?force=true"
+```
+
+---
+
+## POST /api/docker/composes/{project}/start
+
+**功能描述**：启动指定 compose 项目中所有处于停止状态的容器（运行中的容器跳过）。
+
+**路径参数**：
+
+| 参数 | 类型 | 描述 |
+|------|------|------|
+| project | string | 项目名称 |
+
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+
+**cURL 示例**：
+
+```bash
+curl -u <username>:<password> -X POST \
+  http://localhost:57575/api/docker/composes/demo/start
+```
+
+**错误码**：
+
+- `404 Not Found`：项目不存在（没有任何属于该项目的容器）
+- `503 Service Unavailable`：Docker compose manager 未初始化
+
+---
+
+## POST /api/docker/composes/{project}/stop
+
+**功能描述**：停止指定 compose 项目中所有运行中的容器（已停止的容器跳过）。
+
+**路径参数**：
+
+| 参数 | 类型 | 描述 |
+|------|------|------|
+| project | string | 项目名称 |
+
+**请求体**（可选）：
+
+```json
+{
+  "timeout": 10
+}
+```
+
+| 字段 | 类型 | 必填 | 描述 |
+|------|------|------|------|
+| timeout | int | 否 | 每个容器停止前等待的秒数，超时后强制 kill；缺省由 Docker daemon 决定 |
+
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+
+**cURL 示例**：
+
+```bash
+curl -u <username>:<password> -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"timeout": 10}' \
+  http://localhost:57575/api/docker/composes/demo/stop
+```
+
+**错误码**：
+
+- `404 Not Found`：项目不存在（没有任何属于该项目的容器）
+- `503 Service Unavailable`：Docker compose manager 未初始化
+
+---
+
+## POST /api/docker/composes/{project}/restart
+
+**功能描述**：重启指定 compose 项目中所有运行中的容器（与 `docker compose restart` 一致，已停止的容器不会被启动）。
+
+**路径参数**：
+
+| 参数 | 类型 | 描述 |
+|------|------|------|
+| project | string | 项目名称 |
+
+**请求体**（可选）：与 `POST /api/docker/composes/{project}/stop` 相同，支持 `timeout` 字段。
+
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+
+**cURL 示例**：
+
+```bash
+curl -u <username>:<password> -X POST \
+  -H "Content-Type: application/json" \
+  -d '{"timeout": 10}' \
+  http://localhost:57575/api/docker/composes/demo/restart
+```
+
+**错误码**：
+
+- `404 Not Found`：项目不存在（没有任何属于该项目的容器）
+- `503 Service Unavailable`：Docker compose manager 未初始化
 
 ---
 

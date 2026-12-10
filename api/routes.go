@@ -222,6 +222,12 @@ func (s *Server) Router() *mux.Router {
 		r.HandleFunc("/api/docker/compose/{project}", s.handleDockerComposeGet).Methods("GET")
 		r.HandleFunc("/api/docker/compose/{project}", s.handleDockerComposeRemove).Methods("DELETE")
 		r.HandleFunc("/api/docker/compose-version", s.handleDockerComposeVersion).Methods("GET")
+		// Docker Compose project lifecycle endpoints
+		r.HandleFunc("/api/docker/composes/{project}/start", s.handleDockerComposeStart).Methods("POST")
+		r.HandleFunc("/api/docker/composes/{project}/stop", s.handleDockerComposeStop).Methods("POST")
+		r.HandleFunc("/api/docker/composes/{project}/restart", s.handleDockerComposeRestart).Methods("POST")
+		r.HandleFunc("/api/docker/composes/{project}/up", s.handleDockerComposeUp).Methods("POST")
+		r.HandleFunc("/api/docker/composes/{project}/down", s.handleDockerComposeDown).Methods("POST")
 		r.HandleFunc("/api/docker/ping", s.handleDockerPing).Methods("GET")
 		r.HandleFunc("/api/docker/version", s.handleDockerVersion).Methods("GET")
 		r.HandleFunc("/api/docker/images/load", s.handleDockerLoadImage).Methods("POST")

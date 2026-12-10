@@ -446,6 +446,98 @@ func (s *Server) handleDockerComposeVersion(w http.ResponseWriter, r *http.Reque
 	writeJSON(w, http.StatusOK, version)
 }
 
+// handleDockerComposeStart POST /api/docker/composes/{project}/start
+func (s *Server) handleDockerComposeStart(w http.ResponseWriter, r *http.Request) {
+	s.composeProjectAction(w, r, "start")
+}
+
+// handleDockerComposeStop POST /api/docker/composes/{project}/stop
+func (s *Server) handleDockerComposeStop(w http.ResponseWriter, r *http.Request) {
+	s.composeProjectAction(w, r, "stop")
+}
+
+// handleDockerComposeRestart POST /api/docker/composes/{project}/restart
+func (s *Server) handleDockerComposeRestart(w http.ResponseWriter, r *http.Request) {
+	s.composeProjectAction(w, r, "restart")
+}
+
+// handleDockerComposeUp POST /api/docker/composes/{project}/up
+func (s *Server) handleDockerComposeUp(w http.ResponseWriter, r *http.Request) {
+	s.composeProjectAction(w, r, "up")
+}
+
+// composeProjectAction runs a lifecycle action (start/stop/restart/up) against
+// a compose project and writes the resulting project status. An optional JSON
+// body {"timeout": seconds} is honored by the stop and restart actions.
+func (s *Server) composeProjectAction(w http.ResponseWriter, r *http.Request, action string) {
+	if s.composeManager == nil {
+		writeError(w, http.StatusServiceUnavailable, "docker compose manager not initialized")
+		return
+	}
+
+	project := mux.Vars(r)["project"]
+
+	var timeout *int
+	if action == "stop" || action == "restart" {
+		var req struct {
+			Timeout *int `json:"timeout,omitempty"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		timeout = req.Timeout
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+
+	var (
+		status *docker.ComposeProjectStatus
+		err    error
+	)
+	switch action {
+	case "start", "up":
+		// The original compose YAML is not stored, so "up" can only start
+		// existing project containers; redeploy via POST /api/docker/compose
+		// to recreate them.
+		status, err = s.composeManager.StartProject(ctx, project)
+	case "stop":
+		status, err = s.composeManager.StopProject(ctx, project, timeout)
+	case "restart":
+		status, err = s.composeManager.RestartProject(ctx, project, timeout)
+	default:
+		writeError(w, http.StatusBadRequest, "unsupported compose action: "+action)
+		return
+	}
+	if err != nil {
+		if strings.Contains(err.Error(), "not found") {
+			writeError(w, http.StatusNotFound, err.Error())
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
+}
+
+// handleDockerComposeDown POST /api/docker/composes/{project}/down?force=true
+func (s *Server) handleDockerComposeDown(w http.ResponseWriter, r *http.Request) {
+	if s.composeManager == nil {
+		writeError(w, http.StatusServiceUnavailable, "docker compose manager not initialized")
+		return
+	}
+
+	project := mux.Vars(r)["project"]
+	force := r.URL.Query().Get("force") == "true"
+
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+
+	if err := s.composeManager.RemoveProject(ctx, project, force); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "removed"})
+}
+
 // handleDockerListImages GET /api/docker/images?all=true&dangling=true&label=...&filter=...
 func (s *Server) handleDockerListImages(w http.ResponseWriter, r *http.Request) {
 	if s.dockerManager == nil {

@@ -427,6 +427,72 @@ func (c *Client) DockerComposeRemove(project string, force bool) error {
 	return nil
 }
 
+// DockerComposeStart starts all non-running containers of a compose project.
+func (c *Client) DockerComposeStart(project string) (*docker.ComposeProjectStatus, error) {
+	return c.dockerComposeAction(project, "start", nil)
+}
+
+// DockerComposeStop stops all running containers of a compose project.
+func (c *Client) DockerComposeStop(project string, timeout *int) (*docker.ComposeProjectStatus, error) {
+	return c.dockerComposeAction(project, "stop", timeout)
+}
+
+// DockerComposeRestart restarts all running containers of a compose project.
+func (c *Client) DockerComposeRestart(project string, timeout *int) (*docker.ComposeProjectStatus, error) {
+	return c.dockerComposeAction(project, "restart", timeout)
+}
+
+// DockerComposeUp starts all containers of a compose project.
+// Note: the compose YAML is not stored server-side, so up can only start
+// existing containers; use DockerComposeDeploy to create or recreate a project.
+func (c *Client) DockerComposeUp(project string) (*docker.ComposeProjectStatus, error) {
+	return c.dockerComposeAction(project, "up", nil)
+}
+
+// DockerComposeDown stops and removes all containers, networks, and volumes of
+// a compose project.
+func (c *Client) DockerComposeDown(project string, force bool) error {
+	path := fmt.Sprintf("/api/docker/composes/%s/down", project)
+	if force {
+		path += "?force=true"
+	}
+	resp, err := c.doRequest("POST", path, nil)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return c.errorFromResponse(resp)
+	}
+	return nil
+}
+
+// dockerComposeAction invokes a compose project lifecycle action and returns
+// the resulting project status.
+func (c *Client) dockerComposeAction(project, action string, timeout *int) (*docker.ComposeProjectStatus, error) {
+	var body any
+	if timeout != nil {
+		body = struct {
+			Timeout *int `json:"timeout,omitempty"`
+		}{Timeout: timeout}
+	}
+	resp, err := c.doRequest("POST", fmt.Sprintf("/api/docker/composes/%s/%s", project, action), body)
+	if err != nil {
+		return nil, err
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, c.errorFromResponse(resp)
+	}
+
+	var status docker.ComposeProjectStatus
+	if err := c.getJSONResponse(resp, &status); err != nil {
+		return nil, err
+	}
+	return &status, nil
+}
+
 // DockerListImages lists Docker images.
 func (c *Client) DockerListImages(all, dangling bool, labels []string, filter string) ([]docker.ImageSummary, error) {
 	q := url.Values{}

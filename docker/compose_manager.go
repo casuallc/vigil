@@ -313,6 +313,95 @@ func (cm *ComposeManager) GetProject(ctx context.Context, project string) (*Comp
 	return status, nil
 }
 
+// StartProject starts all non-running containers of a project and returns the
+// updated project status. It returns an error if the project has no containers.
+func (cm *ComposeManager) StartProject(ctx context.Context, project string) (*ComposeProjectStatus, error) {
+	project, err := NormalizeProjectName(project)
+	if err != nil {
+		return nil, err
+	}
+
+	containers, err := cm.listProjectContainersOrNotFound(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, c := range containers {
+		if c.State == "running" {
+			continue
+		}
+		if err := cm.mgr.StartContainer(ctx, c.ID); err != nil {
+			return nil, fmt.Errorf("failed to start container %s: %w", c.ID, err)
+		}
+	}
+
+	return cm.GetProject(ctx, project)
+}
+
+// StopProject stops all running containers of a project and returns the updated
+// project status. An optional timeout (seconds) is applied to each container stop.
+func (cm *ComposeManager) StopProject(ctx context.Context, project string, timeout *int) (*ComposeProjectStatus, error) {
+	project, err := NormalizeProjectName(project)
+	if err != nil {
+		return nil, err
+	}
+
+	containers, err := cm.listProjectContainersOrNotFound(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, c := range containers {
+		if c.State != "running" {
+			continue
+		}
+		if err := cm.mgr.StopContainer(ctx, c.ID, timeout); err != nil {
+			return nil, fmt.Errorf("failed to stop container %s: %w", c.ID, err)
+		}
+	}
+
+	return cm.GetProject(ctx, project)
+}
+
+// RestartProject restarts all running containers of a project and returns the
+// updated project status. Stopped containers are left untouched, matching
+// `docker compose restart` behavior.
+func (cm *ComposeManager) RestartProject(ctx context.Context, project string, timeout *int) (*ComposeProjectStatus, error) {
+	project, err := NormalizeProjectName(project)
+	if err != nil {
+		return nil, err
+	}
+
+	containers, err := cm.listProjectContainersOrNotFound(ctx, project)
+	if err != nil {
+		return nil, err
+	}
+
+	for _, c := range containers {
+		if c.State != "running" {
+			continue
+		}
+		if err := cm.mgr.RestartContainer(ctx, c.ID, timeout); err != nil {
+			return nil, fmt.Errorf("failed to restart container %s: %w", c.ID, err)
+		}
+	}
+
+	return cm.GetProject(ctx, project)
+}
+
+// listProjectContainersOrNotFound lists project containers and returns a
+// "not found" error when the project has none.
+func (cm *ComposeManager) listProjectContainersOrNotFound(ctx context.Context, project string) ([]types.Container, error) {
+	containers, err := cm.mgr.ListProjectContainers(ctx, project)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list project containers: %w", err)
+	}
+	if len(containers) == 0 {
+		return nil, fmt.Errorf("project %q not found", project)
+	}
+	return containers, nil
+}
+
 // RemoveProject stops and removes all containers, networks, and volumes for a project.
 func (cm *ComposeManager) RemoveProject(ctx context.Context, project string, force bool) error {
 	project, err := NormalizeProjectName(project)
