@@ -312,7 +312,7 @@ func (s *Server) handleDockerStreamStats(w http.ResponseWriter, r *http.Request)
 	}
 }
 
-// handleDockerComposeDeploy POST /api/docker/compose
+// handleDockerComposeDeploy POST /api/docker/composes
 func (s *Server) handleDockerComposeDeploy(w http.ResponseWriter, r *http.Request) {
 	if s.composeManager == nil {
 		writeError(w, http.StatusServiceUnavailable, "docker compose manager not initialized")
@@ -348,7 +348,7 @@ func (s *Server) handleDockerComposeDeploy(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusCreated, status)
 }
 
-// handleDockerComposeDeployFromDir POST /api/docker/compose/dir
+// handleDockerComposeDeployFromDir POST /api/docker/composes/dir
 func (s *Server) handleDockerComposeDeployFromDir(w http.ResponseWriter, r *http.Request) {
 	if s.composeManager == nil {
 		writeError(w, http.StatusServiceUnavailable, "docker compose manager not initialized")
@@ -389,7 +389,7 @@ func (s *Server) handleDockerComposeDeployFromDir(w http.ResponseWriter, r *http
 	writeJSON(w, http.StatusCreated, status)
 }
 
-// handleDockerComposeGet GET /api/docker/compose/{project}
+// handleDockerComposeGet GET /api/docker/composes/{project}
 func (s *Server) handleDockerComposeGet(w http.ResponseWriter, r *http.Request) {
 	if s.composeManager == nil {
 		writeError(w, http.StatusServiceUnavailable, "docker compose manager not initialized")
@@ -408,7 +408,7 @@ func (s *Server) handleDockerComposeGet(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, status)
 }
 
-// handleDockerComposeRemove DELETE /api/docker/compose/{project}?force=true
+// handleDockerComposeRemove DELETE /api/docker/composes/{project}?force=true
 func (s *Server) handleDockerComposeRemove(w http.ResponseWriter, r *http.Request) {
 	if s.composeManager == nil {
 		writeError(w, http.StatusServiceUnavailable, "docker compose manager not initialized")
@@ -496,7 +496,7 @@ func (s *Server) composeProjectAction(w http.ResponseWriter, r *http.Request, ac
 	switch action {
 	case "start", "up":
 		// The original compose YAML is not stored, so "up" can only start
-		// existing project containers; redeploy via POST /api/docker/compose
+		// existing project containers; redeploy via POST /api/docker/composes
 		// to recreate them.
 		status, err = s.composeManager.StartProject(ctx, project)
 	case "stop":

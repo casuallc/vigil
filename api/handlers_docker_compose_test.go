@@ -206,7 +206,7 @@ func TestHandleDockerComposeDeploy(t *testing.T) {
 		Name:    "demo",
 		Content: "services:\n  web:\n    image: nginx:alpine\n",
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -231,7 +231,7 @@ func TestHandleDockerComposeDeploy_InvalidYAML(t *testing.T) {
 		Name:    "demo",
 		Content: "not: valid: yaml: [",
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -253,7 +253,7 @@ func TestHandleDockerComposeDeploy_Conflict(t *testing.T) {
 		Name:    "demo",
 		Content: "services:\n  web:\n    image: nginx:alpine\n",
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -271,7 +271,7 @@ func TestHandleDockerComposeGet(t *testing.T) {
 	}
 	server := newComposeTestServer(t, fc)
 
-	req := httptest.NewRequest(http.MethodGet, "/api/docker/compose/demo", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/docker/composes/demo", nil)
 	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
 	rr := httptest.NewRecorder()
 	server.handleDockerComposeGet(rr, req)
@@ -295,7 +295,7 @@ func TestHandleDockerComposeRemove(t *testing.T) {
 	}
 	server := newComposeTestServer(t, fc)
 
-	req := httptest.NewRequest(http.MethodDelete, "/api/docker/compose/demo?force=true", nil)
+	req := httptest.NewRequest(http.MethodDelete, "/api/docker/composes/demo?force=true", nil)
 	req = mux.SetURLVars(req, map[string]string{"project": "demo"})
 	rr := httptest.NewRecorder()
 	server.handleDockerComposeRemove(rr, req)
@@ -344,7 +344,7 @@ func TestHandleDockerComposeDeployFromDir(t *testing.T) {
 		Name: "demo",
 		Dir:  dir,
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -377,7 +377,7 @@ func TestHandleDockerComposeDeployFromDir_NameFromDir(t *testing.T) {
 	body, _ := json.Marshal(docker.ComposeDeployFromDirRequest{
 		Dir: dir,
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -402,7 +402,7 @@ func TestHandleDockerComposeDeployFromDir_MissingDir(t *testing.T) {
 		Name: "demo",
 		Dir:  "/nonexistent/path",
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -426,7 +426,7 @@ func TestHandleDockerComposeDeployFromDir_NotADirectory(t *testing.T) {
 		Name: "demo",
 		Dir:  f.Name(),
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -444,7 +444,7 @@ func TestHandleDockerComposeDeployFromDir_MissingComposeFile(t *testing.T) {
 		Name: "demo",
 		Dir:  t.TempDir(),
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -470,7 +470,7 @@ func TestHandleDockerComposeDeployFromDir_InvalidProjectName(t *testing.T) {
 	body, _ := json.Marshal(docker.ComposeDeployFromDirRequest{
 		Dir: dir,
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -497,7 +497,7 @@ func TestHandleDockerComposeDeployFromDir_Conflict(t *testing.T) {
 		Name: "demo",
 		Dir:  dir,
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 
@@ -520,7 +520,7 @@ func TestHandleDockerComposeDeployFromDir_InvalidYAML(t *testing.T) {
 		Name: "demo",
 		Dir:  dir,
 	})
-	req := httptest.NewRequest(http.MethodPost, "/api/docker/compose/dir", bytes.NewReader(body))
+	req := httptest.NewRequest(http.MethodPost, "/api/docker/composes/dir", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	rr := httptest.NewRecorder()
 

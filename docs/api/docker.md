@@ -18,10 +18,10 @@ Authorization: Basic base64(username:password)
 
 | 接口路径 | 请求方法 | 功能描述 |
 |---------|----------|----------|
-| /api/docker/compose | POST | 部署 compose 项目 |
-| /api/docker/compose/dir | POST | 从服务器本地目录部署 compose 项目 |
-| /api/docker/compose/{project} | GET | 查看 compose 项目状态 |
-| /api/docker/compose/{project} | DELETE | 删除 compose 项目 |
+| /api/docker/composes | POST | 部署 compose 项目 |
+| /api/docker/composes/dir | POST | 从服务器本地目录部署 compose 项目 |
+| /api/docker/composes/{project} | GET | 查看 compose 项目状态 |
+| /api/docker/composes/{project} | DELETE | 删除 compose 项目 |
 | /api/docker/composes/{project}/up | POST | 启动 compose 项目的所有容器 |
 | /api/docker/composes/{project}/down | POST | 停止并移除 compose 项目的容器、网络和卷 |
 | /api/docker/composes/{project}/start | POST | 启动 compose 项目中已停止的容器 |
@@ -973,7 +973,7 @@ curl -u <username>:<password> \
 
 ---
 
-## POST /api/docker/compose
+## POST /api/docker/composes
 
 **功能描述**：基于 docker-compose.yml 内容部署一个项目。
 
@@ -1053,7 +1053,7 @@ curl -u <username>:<password> \
 curl -u <username>:<password> -X POST \
   -H "Content-Type: application/json" \
   -d '{"name":"demo","content":"services:\n  web:\n    image: nginx:alpine\n    ports:\n      - \"8080:80\"\n"}' \
-  http://localhost:57575/api/docker/compose
+  http://localhost:57575/api/docker/composes
 ```
 
 **错误码**：
@@ -1062,7 +1062,7 @@ curl -u <username>:<password> -X POST \
 
 ---
 
-## POST /api/docker/compose/dir
+## POST /api/docker/composes/dir
 
 **功能描述**：从 vigil server 本地的目录中读取 `docker-compose.yml` 并部署项目。目录必须位于 server 所在主机，且其中必须包含 `docker-compose.yml`。
 
@@ -1075,7 +1075,7 @@ curl -u <username>:<password> -X POST \
 | start | boolean | 否 | 是否自动启动容器，默认 `true` |
 | env | object | 否 | 额外环境变量键值对；目录下的 `.env` 文件会被自动加载，服务器进程环境变量优先级最高 |
 
-**环境变量插值**：与 `POST /api/docker/compose` 相同。`docker-compose.yml` 中的 `${VAR}` 占位符会按以下优先级替换：服务器进程环境变量 > 请求体 `env` > 目录下 `.env` 文件。
+**环境变量插值**：与 `POST /api/docker/composes` 相同。`docker-compose.yml` 中的 `${VAR}` 占位符会按以下优先级替换：服务器进程环境变量 > 请求体 `env` > 目录下 `.env` 文件。
 
 **请求示例**：
 
@@ -1087,7 +1087,7 @@ curl -u <username>:<password> -X POST \
 }
 ```
 
-**响应格式**：`ComposeProjectStatus`，与 `POST /api/docker/compose` 相同。
+**响应格式**：`ComposeProjectStatus`，与 `POST /api/docker/composes` 相同。
 
 **cURL 示例**：
 
@@ -1095,7 +1095,7 @@ curl -u <username>:<password> -X POST \
 curl -u <username>:<password> -X POST \
   -H "Content-Type: application/json" \
   -d '{"name":"demo","dir":"/opt/stacks/demo"}' \
-  http://localhost:57575/api/docker/compose/dir
+  http://localhost:57575/api/docker/composes/dir
 ```
 
 **状态码**：
@@ -1107,7 +1107,7 @@ curl -u <username>:<password> -X POST \
 
 ---
 
-## GET /api/docker/compose/{project}
+## GET /api/docker/composes/{project}
 
 **功能描述**：查看指定 compose 项目的容器状态。
 
@@ -1117,7 +1117,7 @@ curl -u <username>:<password> -X POST \
 |------|------|------|
 | project | string | 项目名称 |
 
-**响应格式**：`ComposeProjectStatus`，与 `POST /api/docker/compose` 相同。`status` 字段聚合了项目下所有长期运行服务的状态；`restart: "no"` 的一次性服务退出后不会导致整体状态变为 `stopped` 或 `partial`。
+**响应格式**：`ComposeProjectStatus`，与 `POST /api/docker/composes` 相同。`status` 字段聚合了项目下所有长期运行服务的状态；`restart: "no"` 的一次性服务退出后不会导致整体状态变为 `stopped` 或 `partial`。
 
 **响应示例**：
 
@@ -1172,12 +1172,12 @@ curl -u <username>:<password> -X POST \
 
 ```bash
 curl -u <username>:<password> \
-  http://localhost:57575/api/docker/compose/demo
+  http://localhost:57575/api/docker/composes/demo
 ```
 
 ---
 
-## DELETE /api/docker/compose/{project}
+## DELETE /api/docker/composes/{project}
 
 **功能描述**：停止并删除项目下的所有容器、项目创建的网络和卷。
 
@@ -1205,7 +1205,7 @@ curl -u <username>:<password> \
 
 ```bash
 curl -u <username>:<password> -X DELETE \
-  "http://localhost:57575/api/docker/compose/demo?force=true"
+  "http://localhost:57575/api/docker/composes/demo?force=true"
 ```
 
 ---
@@ -1214,7 +1214,7 @@ curl -u <username>:<password> -X DELETE \
 
 **功能描述**：启动指定 compose 项目的所有容器（已运行的容器跳过）。
 
-> 注意：服务端不保存原始 `docker-compose.yml`，因此该接口只能启动已存在的项目容器，不会按 YAML 重建服务。需要创建或重建项目时请使用 `POST /api/docker/compose` 或 `POST /api/docker/compose/dir`。
+> 注意：服务端不保存原始 `docker-compose.yml`，因此该接口只能启动已存在的项目容器，不会按 YAML 重建服务。需要创建或重建项目时请使用 `POST /api/docker/composes` 或 `POST /api/docker/composes/dir`。
 
 **路径参数**：
 
@@ -1222,7 +1222,7 @@ curl -u <username>:<password> -X DELETE \
 |------|------|------|
 | project | string | 项目名称 |
 
-**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/composes/{project}` 相同。
 
 **cURL 示例**：
 
@@ -1240,7 +1240,7 @@ curl -u <username>:<password> -X POST \
 
 ## POST /api/docker/composes/{project}/down
 
-**功能描述**：停止并删除项目下的所有容器、项目创建的网络和卷。与 `DELETE /api/docker/compose/{project}` 等价。
+**功能描述**：停止并删除项目下的所有容器、项目创建的网络和卷。与 `DELETE /api/docker/composes/{project}` 等价。
 
 **路径参数**：
 
@@ -1281,7 +1281,7 @@ curl -u <username>:<password> -X POST \
 |------|------|------|
 | project | string | 项目名称 |
 
-**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/composes/{project}` 相同。
 
 **cURL 示例**：
 
@@ -1319,7 +1319,7 @@ curl -u <username>:<password> -X POST \
 |------|------|------|------|
 | timeout | int | 否 | 每个容器停止前等待的秒数，超时后强制 kill；缺省由 Docker daemon 决定 |
 
-**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/composes/{project}` 相同。
 
 **cURL 示例**：
 
@@ -1349,7 +1349,7 @@ curl -u <username>:<password> -X POST \
 
 **请求体**（可选）：与 `POST /api/docker/composes/{project}/stop` 相同，支持 `timeout` 字段。
 
-**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/compose/{project}` 相同。
+**响应格式**：`ComposeProjectStatus`，与 `GET /api/docker/composes/{project}` 相同。
 
 **cURL 示例**：
 

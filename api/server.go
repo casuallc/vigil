@@ -630,6 +630,10 @@ func (s *Server) LoggingMiddleware(next http.Handler) http.Handler {
 						action = audit.ActionDockerImageRemove
 					}
 				}
+			case path == "/api/docker/composes" || path == "/api/docker/composes/dir":
+				if r.Method == http.MethodPost {
+					action = audit.ActionDockerComposeDeploy
+				}
 			case strings.HasPrefix(path, "/api/docker/composes/"):
 				rest := strings.TrimPrefix(path, "/api/docker/composes/")
 				resource = rest
@@ -649,20 +653,16 @@ func (s *Server) LoggingMiddleware(next http.Handler) http.Handler {
 				case strings.HasSuffix(rest, "/restart"):
 					action = audit.ActionDockerComposeRestart
 					resource = strings.TrimSuffix(rest, "/restart")
+				default:
+					switch r.Method {
+					case http.MethodGet:
+						action = audit.ActionDockerComposeGet
+					case http.MethodDelete:
+						action = audit.ActionDockerComposeRemove
+					}
 				}
-			case strings.HasPrefix(path, "/api/docker/compose"):
-				resource = strings.TrimPrefix(path, "/api/docker/compose/")
-				if resource == path {
-					resource = ""
-				}
-				switch r.Method {
-				case http.MethodPost:
-					action = audit.ActionDockerComposeDeploy
-				case http.MethodGet:
-					action = audit.ActionDockerComposeGet
-				case http.MethodDelete:
-					action = audit.ActionDockerComposeRemove
-				}
+			case path == "/api/docker/compose-version":
+				action = audit.ActionDockerComposeGet
 			case strings.Contains(path, "/containers"):
 				resource = dockerContainerResource(path)
 				switch r.Method {

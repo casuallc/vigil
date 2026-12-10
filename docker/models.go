@@ -68,7 +68,7 @@ type PortMapping struct {
 	Type        string `json:"type"`
 }
 
-// ComposeDeployRequest is the body for POST /api/docker/compose.
+// ComposeDeployRequest is the body for POST /api/docker/composes.
 type ComposeDeployRequest struct {
 	Name    string            `json:"name"`
 	Content string            `json:"content"`
@@ -76,7 +76,7 @@ type ComposeDeployRequest struct {
 	Env     map[string]string `json:"env,omitempty"`
 }
 
-// ComposeDeployFromDirRequest is the body for POST /api/docker/compose/dir.
+// ComposeDeployFromDirRequest is the body for POST /api/docker/composes/dir.
 type ComposeDeployFromDirRequest struct {
 	Name string            `json:"name"`
 	Dir  string            `json:"dir"`
@@ -101,7 +101,7 @@ type ComposeProjectStatus struct {
 	Services []ComposeServiceStatus `json:"services"`
 }
 
-// ComposeVersionResponse is the response for GET /api/docker/compose/version.
+// ComposeVersionResponse is the response for GET /api/docker/compose-version.
 type ComposeVersionResponse struct {
 	Version   string `json:"version"`
 	RawOutput string `json:"raw_output,omitempty"`

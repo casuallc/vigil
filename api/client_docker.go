@@ -357,7 +357,7 @@ func (c *Client) DockerLogsWebSocket(id, tail, since string) (*websocket.Conn, e
 
 // DockerComposeDeploy deploys a compose project.
 func (c *Client) DockerComposeDeploy(req docker.ComposeDeployRequest) (*docker.ComposeProjectStatus, error) {
-	resp, err := c.doRequest("POST", "/api/docker/compose", req)
+	resp, err := c.doRequest("POST", "/api/docker/composes", req)
 	if err != nil {
 		return nil, err
 	}
@@ -375,7 +375,7 @@ func (c *Client) DockerComposeDeploy(req docker.ComposeDeployRequest) (*docker.C
 
 // DockerComposeDeployFromDir deploys a compose project from a server-side directory.
 func (c *Client) DockerComposeDeployFromDir(req docker.ComposeDeployFromDirRequest) (*docker.ComposeProjectStatus, error) {
-	resp, err := c.doRequest("POST", "/api/docker/compose/dir", req)
+	resp, err := c.doRequest("POST", "/api/docker/composes/dir", req)
 	if err != nil {
 		return nil, err
 	}
@@ -393,7 +393,7 @@ func (c *Client) DockerComposeDeployFromDir(req docker.ComposeDeployFromDirReque
 
 // DockerComposeGet returns the status of a compose project.
 func (c *Client) DockerComposeGet(project string) (*docker.ComposeProjectStatus, error) {
-	resp, err := c.doRequest("GET", fmt.Sprintf("/api/docker/compose/%s", project), nil)
+	resp, err := c.doRequest("GET", fmt.Sprintf("/api/docker/composes/%s", project), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -411,7 +411,7 @@ func (c *Client) DockerComposeGet(project string) (*docker.ComposeProjectStatus,
 
 // DockerComposeRemove removes a compose project.
 func (c *Client) DockerComposeRemove(project string, force bool) error {
-	path := fmt.Sprintf("/api/docker/compose/%s", project)
+	path := fmt.Sprintf("/api/docker/composes/%s", project)
 	if force {
 		path += "?force=true"
 	}
