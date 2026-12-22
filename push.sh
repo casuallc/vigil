@@ -65,5 +65,23 @@ for pkg in "${PKG_FILES[@]}"; do
     fi
 done
 
+# 推送 VERSION 文件记录本次推送的版本号，供下游构建（如 admq-manager/build.sh）
+# 直接读取最新版本，避免走 Nexus search API（依赖通配符与匿名读权限）
+version_file=$(mktemp)
+echo "${VERSION}" > "${version_file}"
+echo -n "📤 上传: VERSION (内容: ${VERSION}) ... "
+http_code=$(curl -s -o /dev/null -w "%{http_code}" \
+    -F "raw.asset1=@${version_file}" \
+    -u "${NEXUS_USER}:${NEXUS_PASS}" \
+    -F "raw.directory=${NEXUS_DIR}" \
+    -F "raw.asset1.filename=VERSION" \
+    "$NEXUS_URL")
+rm -f "${version_file}"
+if [ "$http_code" = "200" ] || [ "$http_code" = "204" ] || [ "$http_code" = "201" ]; then
+    echo "✅ 成功"
+else
+    echo "❌ 失败 (HTTP ${http_code})"
+fi
+
 echo ""
 echo "🎉 推送完成: ${uploaded} 个成功, ${skipped} 个跳过"
