@@ -12,13 +12,13 @@ NEXUS_DIR="//admq/bbx"
 # 使用 // 开头可让 MSYS2 保留为 /admq/bbx 传给 curl。
 export MSYS2_NO_PATHCONV=1
 
-# 获取版本号（优先环境变量，其次 git tag，最后默认 1.0.0）
-VERSION="${VERSION:-$(git describe --tags --exact-match 2>/dev/null || echo '1.0.0')}"
-
-echo "🚀 推送包到 Nexus: ${NEXUS_DIR} (版本: ${VERSION})"
-
 # 切换到项目根目录
 cd "$(dirname "$0")"
+
+# 获取版本号（优先环境变量，否则与 build_all.sh 一致由 scripts/version.sh 计算）
+VERSION="${VERSION:-$(bash scripts/version.sh)}"
+
+echo "🚀 推送包到 Nexus: ${NEXUS_DIR} (版本: ${VERSION})"
 
 # 定义要推送的包文件
 PKG_FILES=(

@@ -2,7 +2,8 @@
 
 set -e  # 出错立即退出
 
-VERSION="${VERSION:-$(git describe --tags --exact-match 2>/dev/null || echo '1.0.0')}"
+# 版本号与 build_all.sh 保持一致（scripts/version.sh），可用 VERSION 环境变量覆盖
+VERSION="${VERSION:-$(bash scripts/version.sh)}"
 
 # 检查必要目录是否存在
 for dir in conf scripts/appctl.sh release/linux-amd64 release/linux-arm64 release/linux-loong64 release/linux-loong64-abi1; do

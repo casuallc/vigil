@@ -55,12 +55,11 @@ fi
 
 echo "🔧 检测到系统架构: $ARCH"
 
-# === 动态构造预期文件名 ===
-VERSION="1.0"
-OS="linux"
-
-NEW_CLI="bbx-cli-${VERSION}-${OS}-${ARCH}"
-NEW_SRV="bbx-server-${VERSION}-${OS}-${ARCH}"
+# === 查找随包携带的新版本二进制 ===
+# 文件名格式为 bbx-cli-<版本>-linux-<架构>（版本号由构建脚本动态生成，
+# 不再固定），因此用通配符匹配任意版本，取最新修改的一个。
+NEW_CLI="$(ls -t bbx-cli-*-linux-"${ARCH}" 2>/dev/null | head -n 1 || true)"
+NEW_SRV="$(ls -t bbx-server-*-linux-"${ARCH}" 2>/dev/null | head -n 1 || true)"
 CURRENT_CLI="bbx-cli"
 CURRENT_SRV="bbx-server"
 
@@ -115,7 +114,7 @@ if [ -f "$NEW_CLI" ]; then
         echo "🧹 CLI 无变化，已清理临时文件"
     fi
 else
-    echo "ℹ️  未提供 CLI 新版本（$NEW_CLI 不存在），跳过"
+    echo "ℹ️  未提供 CLI 新版本（bbx-cli-*-linux-${ARCH} 不存在），跳过"
 fi
 
 # ===== 处理 Server =====
@@ -156,7 +155,7 @@ if [ -f "$NEW_SRV" ]; then
         echo "🧹 Server 无变化，已清理临时文件"
     fi
 else
-    echo "ℹ️  未提供 Server 新版本（$NEW_SRV 不存在），跳过"
+    echo "ℹ️  未提供 Server 新版本（bbx-server-*-linux-${ARCH} 不存在），跳过"
 fi
 
 # ===== 最终处理 =====

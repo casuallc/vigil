@@ -23,7 +23,7 @@ import (
 
 // 版本信息变量，将在构建时通过 ldflags 注入
 var (
-  Version   = "1.0"
+  Version   = "dev"
   BuildTime = "unknown"
   GitCommit = "unknown"
   GitBranch = "unknown"

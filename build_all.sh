@@ -18,8 +18,9 @@ BUILD_DIR="pkg"
 RELEASE_DIR="release"
 BUILD_TIME=$(date "+%Y-%m-%d %H:%M:%S")
 GIT_COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
-GIT_TAG=$(git describe --tags --exact-match 2>/dev/null || echo "1.0")
-VERSION="${GIT_TAG}"
+# 版本号统一由 scripts/version.sh 计算：tag 发布为 X.Y.Z，非 tag 构建为
+# X.Y.(Z+1)-dev.<N>.g<hash>，保证任意两次构建可比较新旧。可用 VERSION 环境变量覆盖。
+VERSION="${VERSION:-$(bash scripts/version.sh)}"
 
 # Colors
 GREEN='\033[0;32m'
