@@ -153,3 +153,6 @@ pkg/
 /bbx-server
 /data/
 .worktrees/
+
+# 构建时自动生成的版本号文件（build_all.sh 每次刷新）
+/VERSION.txt
