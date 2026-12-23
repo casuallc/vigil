@@ -18,8 +18,8 @@ BUILD_DIR="pkg"
 RELEASE_DIR="release"
 BUILD_TIME=$(date "+%Y-%m-%d %H:%M:%S")
 GIT_COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
-# 版本号统一由 scripts/version.sh 计算：四段式 X.Y.Z.B（B 为距 tag 的提交数），
-# 如 1.0.2.243，保证任意两次构建可比较新旧。可用 VERSION 环境变量覆盖。
+# 版本号唯一来源是仓库根目录的 VERSION.txt（人工维护，发版时修改）；
+# scripts/version.sh 负责读取（缺失时回退 git 推导）。可用 VERSION 环境变量覆盖。
 VERSION="${VERSION:-$(bash scripts/version.sh)}"
 
 # Colors
@@ -40,12 +40,6 @@ has_upx() { command -v upx >/dev/null 2>&1 && upx --version >/dev/null 2>&1; }
 main() {
     log "Starting build system"
     log "Project: $PROJECT_NAME | Version: $VERSION"
-
-    # 在仓库根目录记录本次构建的版本号（单行纯版本，与推送 Nexus 的
-    # VERSION 文件格式一致），供不依赖 git 的下游构建直接读取。
-    # 命名 VERSION.txt 是因为根目录已有 version/ Go 包，Windows/macOS
-    # 大小写不敏感文件系统上 VERSION 文件会与之冲突。
-    echo "$VERSION" > VERSION.txt
 
     # ========== Parse CLI Args ==========
     if [ $# -eq 0 ]; then
