@@ -5,6 +5,11 @@ set -e  # 出错立即退出
 # 版本号与 build_all.sh 保持一致（scripts/version.sh），可用 VERSION 环境变量覆盖
 VERSION="${VERSION:-$(bash scripts/version.sh)}"
 
+# 包文件名追加提交哈希（如 bbx-1.0.2.243.gabcdef12-linux-amd64.tar.gz），
+# 同版本不同提交的构建产物可互相区分；RPM/DEB 元数据里的版本仍为纯 VERSION。
+GIT_COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
+PKG_VERSION="${VERSION}.g${GIT_COMMIT}"
+
 # 检查必要目录是否存在
 for dir in conf scripts/appctl.sh release/linux-amd64 release/linux-arm64 release/linux-loong64 release/linux-loong64-abi1; do
     if [ ! -e "$dir" ]; then
@@ -76,12 +81,12 @@ package_arch() {
             nfpm.template.yaml > "/tmp/nfpm-$arch.yaml"
 
         # RPM
-        nfpm package -f "/tmp/nfpm-$arch.yaml" -p rpm -t "release/bbx-${VERSION}.${rpm_name}.rpm"
-        echo "✅ bbx-${VERSION}.${rpm_name}.rpm 生成完成"
+        nfpm package -f "/tmp/nfpm-$arch.yaml" -p rpm -t "release/bbx-${PKG_VERSION}.${rpm_name}.rpm"
+        echo "✅ bbx-${PKG_VERSION}.${rpm_name}.rpm 生成完成"
 
         # DEB (架构名与 Go 一致: amd64 / arm64 / loong64)
-        nfpm package -f "/tmp/nfpm-$arch.yaml" -p deb -t "release/bbx-${VERSION}.${arch}.deb"
-        echo "✅ bbx-${VERSION}.${arch}.deb 生成完成"
+        nfpm package -f "/tmp/nfpm-$arch.yaml" -p deb -t "release/bbx-${PKG_VERSION}.${arch}.deb"
+        echo "✅ bbx-${PKG_VERSION}.${arch}.deb 生成完成"
 
         rm -f "/tmp/nfpm-$arch.yaml"
     else
@@ -94,9 +99,9 @@ package_arch() {
 }
 
 # 分别打包 amd64、arm64、loong64（新世界）和 loong64-abi1（龙芯旧世界）
-package_arch "amd64"        "release/linux-amd64"         "bbx-${VERSION}-linux-amd64.tar.gz"
-package_arch "arm64"        "release/linux-arm64"         "bbx-${VERSION}-linux-arm64.tar.gz"
-package_arch "loong64"      "release/linux-loong64"       "bbx-${VERSION}-linux-loong64.tar.gz"
-package_arch "loong64-abi1" "release/linux-loong64-abi1"  "bbx-${VERSION}-linux-loong64-abi1.tar.gz"
+package_arch "amd64"        "release/linux-amd64"         "bbx-${PKG_VERSION}-linux-amd64.tar.gz"
+package_arch "arm64"        "release/linux-arm64"         "bbx-${PKG_VERSION}-linux-arm64.tar.gz"
+package_arch "loong64"      "release/linux-loong64"       "bbx-${PKG_VERSION}-linux-loong64.tar.gz"
+package_arch "loong64-abi1" "release/linux-loong64-abi1"  "bbx-${PKG_VERSION}-linux-loong64-abi1.tar.gz"
 
 echo "🎉 所有架构打包完成！"

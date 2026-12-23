@@ -18,22 +18,29 @@ cd "$(dirname "$0")"
 # 获取版本号（优先环境变量，否则与 build_all.sh 一致由 scripts/version.sh 计算）
 VERSION="${VERSION:-$(bash scripts/version.sh)}"
 
-echo "🚀 推送包到 Nexus: ${NEXUS_DIR} (版本: ${VERSION})"
+# 包文件名带提交哈希后缀（与 package.sh 一致）
+GIT_COMMIT=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
+PKG_VERSION="${VERSION}.g${GIT_COMMIT}"
+
+# 包按版本区分目录推送：/admq/bbx/<版本>/；VERSION 文件仍放在 /admq/bbx/ 根目录
+NEXUS_VERSION_DIR="${NEXUS_DIR}/${VERSION}"
+
+echo "🚀 推送包到 Nexus: ${NEXUS_VERSION_DIR} (版本: ${VERSION}, 提交: ${GIT_COMMIT})"
 
 # 定义要推送的包文件
 PKG_FILES=(
-    "release/bbx-${VERSION}-linux-amd64.tar.gz"
-    "release/bbx-${VERSION}-linux-arm64.tar.gz"
-    "release/bbx-${VERSION}-linux-loong64.tar.gz"
-    "release/bbx-${VERSION}-linux-loong64-abi1.tar.gz"
-    "release/bbx-${VERSION}.x86_64.rpm"
-    "release/bbx-${VERSION}.aarch64.rpm"
-    "release/bbx-${VERSION}.loongarch64.rpm"
-    "release/bbx-${VERSION}.loongarch64-abi1.rpm"
-    "release/bbx-${VERSION}.amd64.deb"
-    "release/bbx-${VERSION}.arm64.deb"
-    "release/bbx-${VERSION}.loong64.deb"
-    "release/bbx-${VERSION}.loong64-abi1.deb"
+    "release/bbx-${PKG_VERSION}-linux-amd64.tar.gz"
+    "release/bbx-${PKG_VERSION}-linux-arm64.tar.gz"
+    "release/bbx-${PKG_VERSION}-linux-loong64.tar.gz"
+    "release/bbx-${PKG_VERSION}-linux-loong64-abi1.tar.gz"
+    "release/bbx-${PKG_VERSION}.x86_64.rpm"
+    "release/bbx-${PKG_VERSION}.aarch64.rpm"
+    "release/bbx-${PKG_VERSION}.loongarch64.rpm"
+    "release/bbx-${PKG_VERSION}.loongarch64-abi1.rpm"
+    "release/bbx-${PKG_VERSION}.amd64.deb"
+    "release/bbx-${PKG_VERSION}.arm64.deb"
+    "release/bbx-${PKG_VERSION}.loong64.deb"
+    "release/bbx-${PKG_VERSION}.loong64-abi1.deb"
 )
 
 uploaded=0
@@ -53,7 +60,7 @@ for pkg in "${PKG_FILES[@]}"; do
     http_code=$(curl -s -o /dev/null -w "%{http_code}" \
         -F "raw.asset1=@${pkg}" \
         -u "${NEXUS_USER}:${NEXUS_PASS}" \
-        -F "raw.directory=${NEXUS_DIR}" \
+        -F "raw.directory=${NEXUS_VERSION_DIR}" \
         -F "raw.asset1.filename=${filename}" \
         "$NEXUS_URL")
 
@@ -66,7 +73,8 @@ for pkg in "${PKG_FILES[@]}"; do
 done
 
 # 推送 VERSION 文件记录本次推送的版本号，供下游构建（如 admq-manager/build.sh）
-# 直接读取最新版本，避免走 Nexus search API（依赖通配符与匿名读权限）
+# 直接读取最新版本，避免走 Nexus search API（依赖通配符与匿名读权限）。
+# VERSION 文件固定放在 /admq/bbx/ 根目录（不进入版本子目录）。
 version_file=$(mktemp)
 echo "${VERSION}" > "${version_file}"
 echo -n "📤 上传: VERSION (内容: ${VERSION}) ... "
