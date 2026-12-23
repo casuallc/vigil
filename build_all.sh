@@ -41,6 +41,12 @@ main() {
     log "Starting build system"
     log "Project: $PROJECT_NAME | Version: $VERSION"
 
+    # 在仓库根目录记录本次构建的版本号（单行纯版本，与推送 Nexus 的
+    # VERSION 文件格式一致），供不依赖 git 的下游构建直接读取。
+    # 命名 VERSION.txt 是因为根目录已有 version/ Go 包，Windows/macOS
+    # 大小写不敏感文件系统上 VERSION 文件会与之冲突。
+    echo "$VERSION" > VERSION.txt
+
     # ========== Parse CLI Args ==========
     if [ $# -eq 0 ]; then
         # Auto-scan cmd/*
