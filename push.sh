@@ -72,6 +72,24 @@ for pkg in "${PKG_FILES[@]}"; do
     fi
 done
 
+# 在版本子目录推送 PKG_VERSION 文件（内容为完整包版本，含 commit hash），
+# 供下游构建（如 admq-manager/build.sh）拼出带 hash 的包文件名
+pkg_version_file=$(mktemp)
+echo "${PKG_VERSION}" > "${pkg_version_file}"
+echo -n "📤 上传: ${VERSION}/PKG_VERSION (内容: ${PKG_VERSION}) ... "
+http_code=$(curl -s -o /dev/null -w "%{http_code}" \
+    -F "raw.asset1=@${pkg_version_file}" \
+    -u "${NEXUS_USER}:${NEXUS_PASS}" \
+    -F "raw.directory=${NEXUS_VERSION_DIR}" \
+    -F "raw.asset1.filename=PKG_VERSION" \
+    "$NEXUS_URL")
+rm -f "${pkg_version_file}"
+if [ "$http_code" = "200" ] || [ "$http_code" = "204" ] || [ "$http_code" = "201" ]; then
+    echo "✅ 成功"
+else
+    echo "❌ 失败 (HTTP ${http_code})"
+fi
+
 # 推送 VERSION 文件记录本次推送的版本号，供下游构建（如 admq-manager/build.sh）
 # 直接读取最新版本，避免走 Nexus search API（依赖通配符与匿名读权限）。
 # VERSION 文件固定放在 /admq/bbx/ 根目录（不进入版本子目录）。
