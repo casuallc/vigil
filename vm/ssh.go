@@ -100,6 +100,29 @@ func NewSSHClient(config *SSHConfig) (*SSHClient, error) {
   }, nil
 }
 
+// NewSSHClientWithKeyboardInteractive 创建仅使用 keyboard-interactive 认证的SSH客户端。
+// 用于服务器要求改密（SSH_MSG_USERAUTH_PASSWD_CHANGEREQ）的场景：此时若同时注册
+// ssh.Password 认证方式，服务器会在密码回调阶段直接终止认证，无法进入改密交互。
+func NewSSHClientWithKeyboardInteractive(config *SSHConfig, challenge ssh.KeyboardInteractiveChallenge) (*SSHClient, error) {
+  if config.Username == "" {
+    return nil, fmt.Errorf("username must be provided")
+  }
+
+  sshConfig := &ssh.ClientConfig{
+    User: config.Username,
+    HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+      return nil
+    },
+    Auth: []ssh.AuthMethod{ssh.KeyboardInteractive(challenge)},
+  }
+
+  return &SSHClient{
+    username:   config.Username,
+    config:     sshConfig,
+    authorized: true,
+  }, nil
+}
+
 // Connect 建立SSH连接
 func (c *SSHClient) Connect(host string, port int) error {
   if !c.authorized {
@@ -110,12 +133,21 @@ func (c *SSHClient) Connect(host string, port int) error {
   addr := net.JoinHostPort(host, strconv.Itoa(port))
   client, err := ssh.Dial("tcp", addr, c.config)
   if err != nil {
-    return fmt.Errorf("failed to connect to %s: %v", addr, err)
+    return wrapConnectError(addr, err)
   }
 
   c.client = client
   log.Printf("SSH connected to %s as user: %s", addr, c.username)
   return nil
+}
+
+// wrapConnectError 统一包装 SSH 连接错误，并识别服务器要求修改密码的场景，
+// 使调用方可通过 errors.Is(err, ErrPasswordChangeRequired) 判断。
+func wrapConnectError(addr string, err error) error {
+  if strings.Contains(strings.ToLower(err.Error()), "password change required") {
+    return fmt.Errorf("%w: %v", ErrPasswordChangeRequired, err)
+  }
+  return fmt.Errorf("failed to connect to %s: %w", addr, err)
 }
 
 // ExecuteCommand 执行命令（通过SSH连接）
