@@ -291,6 +291,12 @@
 4. 支持窗口大小调整，客户端可以发送 `resize:{"cols":120,"rows":40}` 格式的消息调整终端大小
 5. 认证失败时握手返回 401 并附带 `WWW-Authenticate` 挑战
 
+**密码过期时的终端内改密**：
+1. 若目标服务器账号密码已过期（SSH 返回 `password change required`），服务端会先完成 WebSocket 升级，然后在终端内提示「目标服务器要求修改登录密码，请设置新密码（输入不会回显）。」，并要求用户依次输入 `New password: ` 与 `Confirm new password: `（两次需一致且非空，最多重试 3 次，输入过程不回显）
+2. 该流程依赖目标服务器启用 keyboard-interactive / PAM（`KbdInteractiveAuthentication yes`、`UsePAM yes`），服务端通过键盘交互式认证自动应答 PAM 的改密提示完成改密
+3. 改密成功后，服务端自动通过加密存储更新该 VM 的凭据（等价于调用 `PUT /api/vms/servers/{name}`），随后继续使用该连接创建 PTY 并进入 shell，无需重连
+4. 若目标服务器不支持键盘交互式改密、旧密码不正确或改密失败，服务端会通过 WebSocket BinaryMessage 输出可读错误与处理指引后关闭连接；此时可先在服务器上手动改密，再通过 `PUT /api/vms/servers/{name}` 更新凭据后重新连接
+
 **示例**：
 ```
 ws://host:57575/api/vms/ssh/ws?vm_name=web-1&username=admin&password=secret

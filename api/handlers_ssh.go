@@ -19,6 +19,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -31,6 +32,19 @@ import (
 	"github.com/gorilla/websocket"
 	"golang.org/x/crypto/ssh"
 )
+
+// upgradeSSHWebSocket 使用统一的 upgrader 配置将 HTTP 请求升级为 WebSocket。
+func upgradeSSHWebSocket(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
+	upgrader := websocket.Upgrader{
+		ReadBufferSize:  1024,
+		WriteBufferSize: 1024,
+		// Allow all cross-origin requests (should restrict in production)
+		CheckOrigin: func(r *http.Request) bool {
+			return true
+		},
+	}
+	return upgrader.Upgrade(w, r, nil)
+}
 
 // handleSSHWebSocket handles WebSocket SSH connections
 func (s *Server) handleSSHWebSocket(w http.ResponseWriter, r *http.Request) {
@@ -64,37 +78,64 @@ func (s *Server) handleSSHWebSocket(w http.ResponseWriter, r *http.Request) {
 	}
 
 	useLocal := false
+	passwordChangeRequired := false
 	if useLocalFallback && (sshClientErr != nil || sshConnectErr != nil) {
 		useLocal = true
 	} else if sshClientErr != nil {
 		http.Error(w, sshClientErr.Error(), 500)
 		return
 	} else if sshConnectErr != nil {
-		http.Error(w, sshConnectErr.Error(), 500)
-		return
-	}
-
-	if !useLocal {
-		defer sshClient.Close()
+		if errors.Is(sshConnectErr, vm.ErrPasswordChangeRequired) {
+			passwordChangeRequired = true
+		} else {
+			http.Error(w, sshConnectErr.Error(), 500)
+			return
+		}
 	}
 
 	// Upgrade to WebSocket
-	var upgrader = websocket.Upgrader{
-		ReadBufferSize:  1024,
-		WriteBufferSize: 1024,
-		// Allow all cross-origin requests (should restrict in production)
-		CheckOrigin: func(r *http.Request) bool {
-			return true
-		},
-	}
-	ws, err := upgrader.Upgrade(w, r, nil)
-	if err != nil {
-		if !useLocal {
-			sshClient.Close()
+	var ws *websocket.Conn
+	var upgradeErr error
+	if passwordChangeRequired {
+		ws, upgradeErr = upgradeSSHWebSocket(w, r)
+		if upgradeErr != nil {
+			return
 		}
-		return
+		defer ws.Close()
+
+		newPassword, err := promptNewPassword(ws)
+		if err != nil {
+			ws.WriteMessage(websocket.BinaryMessage, []byte(err.Error()))
+			return
+		}
+
+		client, err := connectWithPasswordChange(vmInfo, newPassword)
+		if err != nil {
+			log.Printf("SSH password change login failed for VM %s: %v", vmName, err)
+			ws.WriteMessage(websocket.BinaryMessage, []byte(err.Error()))
+			return
+		}
+		sshClient = client
+		defer sshClient.Close()
+
+		if err := s.vmManager.UpdateVMCredentials(vmName, newPassword, ""); err != nil {
+			log.Printf("Failed to update credentials after password change for VM %s: %v", vmName, err)
+		} else {
+			vmInfo.Password = newPassword
+		}
+	} else {
+		if !useLocal {
+			defer sshClient.Close()
+		}
+		ws, upgradeErr = upgradeSSHWebSocket(w, r)
+		if upgradeErr != nil {
+			if !useLocal {
+				sshClient.Close()
+			}
+			return
+		}
+		defer ws.Close()
 	}
-	defer ws.Close()
 
 	// terminalSession abstracts *ssh.Session and *vm.LocalShellSession
 	type terminalSession interface {
